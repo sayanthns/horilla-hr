@@ -106,6 +106,21 @@ Data dies with the box. Remove the external bits on the gateway:
 
 ---
 
+## Performance
+
+The app renders pages in ~0.2–0.5s locally; perceived slowness is mostly (a) request
+serialization and (b) network distance.
+
+- **Concurrency:** gunicorn runs `gthread` with `GUNICORN_THREADS` (default 8) so the many
+  static assets a page pulls (jQuery, Select2, SVGs via WhiteNoise) are served in parallel
+  instead of one-at-a-time. **`GUNICORN_WORKERS` stays 1** — Horilla starts APScheduler
+  in-process, so extra workers duplicate the scheduler and re-fire cron jobs. To use more
+  workers, first move the scheduler to a single dedicated process.
+- **Latency:** if users are far from the server, the per-asset round trips dominate. Put the
+  box (or a CDN/proxy) near the users, and avoid an extra proxy hop where possible.
+- First request after a (re)start is slow — the worker lazy-loads all ~28 Django apps +
+  registers auditlog on every model. Steady state is fine.
+
 **Notes**
 - Postgres uses the compose default user/db (`postgres`/`horilla`); the port is not
   published, so it's reachable only from the `server` container on the compose network.
