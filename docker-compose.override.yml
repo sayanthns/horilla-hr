@@ -1,0 +1,23 @@
+# Enfono test-deploy overlay — Docker Compose auto-merges this with docker-compose.yaml.
+#
+# What it changes vs upstream:
+#   - web published on ${WEB_PORT:-8080} (single mapping, replaces upstream 8000:8000)
+#   - postgres port NOT published (internal-only; never expose 5432 on a shared/public box)
+#   - app config + admin creds injected from .env at runtime (NOT baked into the image)
+#   - db password driven by one var (POSTGRES_PASSWORD) used to build DATABASE_URL
+#
+# Requires a recent Docker Compose (supports the !override / !reset list tags).
+# Usage:  cp .env.prod.example .env  &&  $EDITOR .env  &&  docker compose up -d --build
+services:
+  server:
+    command: bash ./entrypoint.sh
+    env_file: .env
+    environment:
+      DATABASE_URL: "postgres://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/horilla"
+    ports: !override
+      - "${WEB_PORT:-8080}:8000"
+
+  db:
+    environment:
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-postgres}"
+    ports: !reset []
